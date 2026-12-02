@@ -422,9 +422,9 @@ class HomePage(tk.Frame):
 
         self.grid_columnconfigure(0, weight=3)
         self.grid_columnconfigure(1, weight=2)
-        # uniform: las filas se reparten exactamente 1:2, sin importar cuánto "pida" cada widget
-        self.grid_rowconfigure(1, weight=1, uniform="filas")
-        self.grid_rowconfigure(2, weight=2, uniform="filas")
+        # la fila de sensores mide solo lo que necesitan las tarjetas; la gráfica toma el resto
+        self.grid_rowconfigure(1, weight=1)
+        self.grid_rowconfigure(2, weight=0)
 
         # --- Temperatura promedio + estado ---
         top = tk.Frame(self, bg=COLOR_BG)
@@ -528,7 +528,7 @@ class SensorsPage(tk.Frame):
         tk.Label(self, text="Sensores", bg=COLOR_BG, fg=COLOR_TEXT,
                  font=("Arial", 20, "bold")).pack(pady=(20, 10))
         cols = ("Sensor", "Temperatura", "Humedad", "Estado", "Condición", "Último dato")
-        self.tree = ttk.Treeview(self, columns=cols, show="headings", height=9)
+        self.tree = ttk.Treeview(self, columns=cols, show="headings", height=1)
         for c in cols:
             self.tree.heading(c, text=c)
             self.tree.column(c, width=125, anchor="center")
@@ -536,9 +536,9 @@ class SensorsPage(tk.Frame):
 
     def refresh(self, cuarto):
         self.tree.delete(*self.tree.get_children())
-        for s in cuarto["sensores"]:
-            if not s["activo"]:
-                continue
+        activos = [s for s in cuarto["sensores"] if s["activo"]]
+        self.tree.configure(height=max(len(activos), 1))
+        for s in activos:
             ultimo = datetime.fromisoformat(s["fecha_hora"]).astimezone().strftime("%H:%M:%S") if s["fecha_hora"] else "--"
             self.tree.insert("", "end", values=(
                 s["nombre"],
@@ -565,7 +565,7 @@ class StatisticsPage(tk.Frame):
                             command=lambda: app.cambiar_periodo(self.horas.get())).pack(side="left", padx=6)
 
         cols = ("Sensor", "Lecturas", "T mín", "T máx", "T prom", "H prom", "Excursiones", "Alertas")
-        self.tree = ttk.Treeview(self, columns=cols, show="headings", height=9)
+        self.tree = ttk.Treeview(self, columns=cols, show="headings", height=1)
         for c in cols:
             self.tree.heading(c, text=c)
             self.tree.column(c, width=110 if c == "Excursiones" else 95, anchor="center")
@@ -577,6 +577,7 @@ class StatisticsPage(tk.Frame):
         if datos["horas"] != self.horas.get():
             return  # llegó la respuesta de un periodo que ya no está seleccionado
         self.tree.delete(*self.tree.get_children())
+        self.tree.configure(height=max(len(datos["sensores"]), 1))
 
         def grados(v):
             return "--" if v is None else f"{v:.1f}°C"
